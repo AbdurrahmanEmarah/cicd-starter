@@ -4,20 +4,26 @@ name: CI
 # TRIGGER: when should it run?
 on:
   push:
-    branches: [main]   # Week 2: on pushes to main only (feature branches are covered by the PR run)
+    branches: [main]   # on pushes to main only (feature branches are covered by the PR run)
   pull_request:        # every pull request
   workflow_dispatch:   # adds a manual "Run workflow" button in the Actions tab
 
-# JOBS: units of work. `lint` and `test` have no `needs:`, so they run IN PARALLEL.
+# Week 3 - SPEED: if you push again to the same PR, cancel the old (now pointless) run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   # ---- Quality gate 1: code style and common bugs ----
   lint:
     runs-on: ubuntu-latest
+    timeout-minutes: 10          # never let a stuck job burn minutes for hours
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+          cache: pip             # Week 3 - CACHE: reuse downloaded packages between runs
       - run: pip install -r requirements.txt
 
       - name: Lint (ruff)
@@ -26,16 +32,54 @@ jobs:
       - name: Formatting (ruff)
         run: ruff format --check .                 # fails if any file isn't formatted
 
-  # ---- Quality gate 2: tests + minimum coverage ----
+  # ---- Quality gate 2: tests + coverage, on several Python versions ----
   test:
+    # Shows up as "test (3.11)", "test (3.12)", "test (3.13)".
+    name: test (${{ matrix.python-version }})
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    # Week 3 - MATRIX: GitHub starts one copy of this job per value, all in parallel.
+    strategy:
+      fail-fast: false           # let every version finish, so you see ALL failures at once
+      matrix:
+        python-version: ["3.11", "3.12", "3.13"]
+
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.12"
+          python-version: ${{ matrix.python-version }}
+          cache: pip
       - run: pip install -r requirements.txt
 
       # Coverage settings live in pyproject.toml: fails if coverage drops below 80%.
       - name: Run tests with coverage
-        run: pytest -v
+        run: pytest -v --cov-report=html   # also writes an HTML report to htmlcov/
+
+      # Week 3 - ARTIFACT: save files from the runner before it is deleted.
+      - name: Upload coverage report
+        if: always()             # upload even when tests fail - that's when you need it most
+        uses: actions/upload-artifact@v4
+        with:
+          name: coverage-${{ matrix.python-version }}   # names must be unique across the matrix
+          path: htmlcov/
+          retention-days: 7
+
+  # ---- One status check that sums up everything ----
+  # Week 3 - NEEDS: this job waits for lint AND every matrix copy of test.
+  # Branch protection requires only this job, so adding/removing Python versions
+  # later never breaks your ruleset.
+  ci-passed:
+    needs: [lint, test]
+    if: always()                 # run even when a needed job failed, so it can report it
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check results of all jobs
+        run: |
+          echo "lint: ${{ needs.lint.result }}"
+          echo "test: ${{ needs.test.result }}"
+          if [ "${{ needs.lint.result }}" != "success" ] || [ "${{ needs.test.result }}" != "success" ]; then
+            echo "::error::Some checks failed"
+            exit 1
+          fi

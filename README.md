@@ -52,3 +52,14 @@ pytest
 - [ ] Experiment 1 (lint): on a branch, add `import os` to the top of `app/main.py`, open a PR → `lint` fails, merge is blocked
 - [ ] Experiment 2 (coverage): coverage is 100% today, so in `pyproject.toml` change `--cov-fail-under=80` to `100`, then add a new endpoint (e.g. `DELETE /tasks/<id>`) *without* a test → `test` fails. Write the test to make it pass.
 - [ ] Fix both, see the PR turn green, merge it
+
+## Week 3 checklist: speed and scale
+
+- [ ] Before pushing, note how long the last `main` run took (Actions tab → latest run → total duration)
+- [ ] Push the `week-3-speed` branch and open a PR; you should see 5 checks: `lint`, `test (3.11)`, `test (3.12)`, `test (3.13)`, `ci-passed`
+- [ ] **Update the ruleset**: required checks `lint` + `test` → replace with just `ci-passed` (the old `test` check no longer exists, so the PR would wait for it forever)
+- [ ] Cache: re-run the workflow (Re-run all jobs) and compare the "setup-python" step: first run says *cache not found*, second says *cache restored*
+- [ ] Artifacts: on the run's summary page, scroll to **Artifacts**, download `coverage-3.12`, open `index.html`
+- [ ] Concurrency: push two commits quickly to the PR; the first run gets *cancelled*
+- [ ] Experiment: make one test fail only on 3.11 (e.g. `assert sys.version_info >= (3, 12)`) → see `fail-fast: false` let the others finish, and `ci-passed` turn red
+- [ ] Revert the experiment, merge the PR
