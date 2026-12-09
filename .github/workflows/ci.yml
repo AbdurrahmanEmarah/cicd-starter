@@ -3,30 +3,39 @@ name: CI
 
 # TRIGGER: when should it run?
 on:
-  push:            # every push, to any branch
-  pull_request:    # every pull request
-  workflow_dispatch:  # adds a manual "Run workflow" button in the Actions tab
+  push:
+    branches: [main]   # Week 2: on pushes to main only (feature branches are covered by the PR run)
+  pull_request:        # every pull request
+  workflow_dispatch:   # adds a manual "Run workflow" button in the Actions tab
 
-# JOBS: units of work. Jobs run in parallel unless you link them with `needs:`.
+# JOBS: units of work. `lint` and `test` have no `needs:`, so they run IN PARALLEL.
 jobs:
-  test:
-    # RUNNER: a fresh virtual machine that GitHub creates for this job and deletes afterwards.
+  # ---- Quality gate 1: code style and common bugs ----
+  lint:
     runs-on: ubuntu-latest
-
-    # STEPS: run in order. If one fails, the job stops and turns red.
     steps:
-      # ACTION: a reusable step that someone else wrote (`uses:`).
-      - name: Check out the code
-        uses: actions/checkout@v4
-
-      - name: Set up Python
-        uses: actions/setup-python@v5
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - run: pip install -r requirements.txt
 
-      # `run:` executes a shell command on the runner.
-      - name: Install dependencies
-        run: pip install -r requirements.txt
+      - name: Lint (ruff)
+        run: ruff check --output-format=github .   # "github" format shows errors inline on the PR diff
 
-      - name: Run tests
+      - name: Formatting (ruff)
+        run: ruff format --check .                 # fails if any file isn't formatted
+
+  # ---- Quality gate 2: tests + minimum coverage ----
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+
+      # Coverage settings live in pyproject.toml: fails if coverage drops below 80%.
+      - name: Run tests with coverage
         run: pytest -v
