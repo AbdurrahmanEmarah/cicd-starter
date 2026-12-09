@@ -1,0 +1,32 @@
+# WORKFLOW: the whole automated process. GitHub runs every .yml file in .github/workflows/.
+name: CI
+
+# TRIGGER: when should it run?
+on:
+  push:            # every push, to any branch
+  pull_request:    # every pull request
+  workflow_dispatch:  # adds a manual "Run workflow" button in the Actions tab
+
+# JOBS: units of work. Jobs run in parallel unless you link them with `needs:`.
+jobs:
+  test:
+    # RUNNER: a fresh virtual machine that GitHub creates for this job and deletes afterwards.
+    runs-on: ubuntu-latest
+
+    # STEPS: run in order. If one fails, the job stops and turns red.
+    steps:
+      # ACTION: a reusable step that someone else wrote (`uses:`).
+      - name: Check out the code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      # `run:` executes a shell command on the runner.
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Run tests
+        run: pytest -v
