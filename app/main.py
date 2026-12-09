@@ -4,7 +4,7 @@ Run locally:  python -m app.main   then open http://127.0.0.1:5000/health
 """
 
 from flask import Flask, jsonify, request
-import os
+
 
 def create_app() -> Flask:
     """Build a fresh app. Each call gets its own empty task list (handy for tests)."""
