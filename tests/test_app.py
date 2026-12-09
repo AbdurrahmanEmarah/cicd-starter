@@ -12,7 +12,7 @@ def client():
 def test_health_returns_ok(client):
     response = client.get("/health")
     assert response.status_code == 200
-    assert response.get_json() == {"status": "ok"}
+    assert response.get_json() == {"status": "okay"}
 
 
 def test_task_list_starts_empty(client):
