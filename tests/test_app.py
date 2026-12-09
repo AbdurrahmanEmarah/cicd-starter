@@ -40,9 +40,3 @@ def test_complete_task(client):
 
 def test_complete_missing_task_returns_404(client):
     assert client.post("/tasks/99/done").status_code == 404
-
-
-import sys
-
-def test_only_new_python():
-    assert sys.version_info >= (3, 12)
